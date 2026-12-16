@@ -1,0 +1,520 @@
+{
+  "name": "Al Habasha WhatsApp Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Al Habasha WhatsApp bot (from WhatChimp)\n\n**Setup**\n1. Open **Bot brain** and fill in CONFIG at the top: phone number ID, catalog ID, order webhook secret. Fill the empty COLLECTIONS lists (Breakfast, Lunch & Dinner, Fast Food, Tea) with catalog Content IDs.\n2. Create a **Header Auth** credential: name `Authorization`, value `Bearer YOUR_PERMANENT_TOKEN`. Select it in **Send to WhatsApp**.\n3. In **Forward to Chatwoot**, set your Chatwoot address and WhatsApp number (e.g. `http://rails:3000/webhooks/whatsapp/+2526...`).\n4. Activate the workflow. In Meta App > WhatsApp > Configuration, set the callback URL to this workflow's **production** URL `/webhook/whatsapp` and verify token `alhabasha_verify_2026`. Subscribe to `messages`.\n\nCustomer state is stored in workflow static data, which only saves when the workflow runs **activated** (not in manual test runs).\n\n**Mirror to Chatwoot:** paste your Chatwoot access token (Profile settings → Access token) into `apiToken` at the top of that node.",
+        "height": 520,
+        "width": 420,
+        "color": 5
+      },
+      "id": "4fb154ef-1d36-4292-b19c-8bc4c34a1971",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2176,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "path": "whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "29266c7a-c81e-4e57-8a9b-e6e77ab4413c",
+      "name": "Meta verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2736,
+        928
+      ],
+      "webhookId": "9c625701-eaaa-42a4-bcaf-88521359b925"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "63fd6b7c-a59f-4888-99fd-3217234839f7",
+              "leftValue": "={{ $json.query['hub.mode'] === 'subscribe' && $json.query['hub.verify_token'] === 'alhabasha_verify_2026' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e56d3a0a-3d5e-4e3e-8f7e-fd09e776cb18",
+      "name": "Token OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b8e4fdd2-855c-4392-9ec6-8866ae79b39d",
+      "name": "Return challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3200,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "0a2f9940-2bb0-4059-a381-5235509ca2a0",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3200,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "e9cadae6-4d3b-451f-880f-a615dcedb235",
+      "name": "Meta messages (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        2736,
+        1248
+      ],
+      "webhookId": "f10906c9-6909-487b-b788-6afbf53b5248"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/webhooks/whatsapp/+252638922221",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Hub-Signature-256",
+              "value": "={{ $json.headers['x-hub-signature-256'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "75fd409e-1df7-4684-9132-f2b40f2d405d",
+      "name": "Forward to Chatwoot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2992,
+        1088
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n//  AL HABASHA WHATSAPP BOT  (rebuilt from the WhatChimp bots)\n//  Language picker -> Somali / English bot -> menu, location, support\n//  -> category list -> catalog products -> cart -> delivery / pickup /\n//  table booking -> order sent to the POS webhook.\n// =====================================================================\n\n// ------------------------- CONFIG: edit these -------------------------\nconst CONFIG = {\n  graphVersion: 'v23.0',\n  phoneNumberId: '1492106103989699',   // WhatsApp Manager > API Setup\n  catalogId: '1450415863333952',             // Commerce Manager > catalog settings\n  bookingFlowId: '4993992400857144',            // \"Table Booking Form\" WhatsApp Flow (must be published on the same Business account)\n  orderWebhookUrl: 'https://tcpfqdfevegoihqqvjbi.supabase.co/functions/v1/whatsapp-order-webhook?secret=HUHcg088RjJsWWhYoEtl6mAjzv8Ry9hXEzy4T68X0EJHB7wx',\n  currency: 'USD',\n  // These two still live on WhatChimp. Download them and host them yourself before Dec 27.\n  welcomeVideoUrl: 'https://dashboard.whatchimp.com/api/media/flow/33710868fdcf7b8caa38cdc42d8a0d98-1203444.mp4',\n  logoUrl: 'https://dashboard.whatchimp.com/api/media/flow/03cadff6083abe7e1e2caf57c96762af-736753.jpg',\n  mapsUrl: 'https://maps.app.goo.gl/buunZporVpBL6zHi7',\n  restartAfterHours: 12,   // after this long with no messages, the next message starts from the welcome again\n  handoffHours: 24,        // bot stays quiet this long after \"support\"\n};\n\n// ------------- MENU: from the Alhabasha catalog feed (alhabasha-meta-catalog.csv) -------------\n// Item IDs grouped by the feed's category (custom_label_0). Meta allows max 30 items\n// and 10 sections per list; anything past 30 is cut off automatically.\nconst ITEMS = {\n  \"Smoothies\": [\n    \"a02798a1-e142-4b66-b880-67e1fe33474d\",\n    \"0cca109f-ddce-41ec-ad3c-70dab0a63b4a\",\n    \"40717e5d-87ce-45fe-9279-1a0fc0820206\",\n    \"6d280302-cde2-4a7b-aa40-a257c09169e8\",\n    \"2115c514-7ba9-484c-b7e2-1f043e34f47b\",\n    \"cd08d117-c0f4-4927-b59d-1889deaf49ab\",\n    \"426787c1-860c-44c9-8d34-0dc5f4637c4f\",\n    \"052caff1-d51d-4f78-85a7-de1ca47520f6\",\n    \"06209870-433d-4172-b3aa-9c46fa2dfa2e\"\n  ],\n  \"Tea\": [\n    \"4021118b-e29c-4ddd-b010-1b23e66ec100\",\n    \"812eba07-8a92-4def-80b8-f4b6a69356fb\",\n    \"4a153cf3-8ecf-4b2f-a7c6-7c0261ee7a43\",\n    \"c1225b30-8055-4b69-9943-cf90a89e2092\",\n    \"776dc43a-58b8-469a-b1d5-3473ab6c30ce\",\n    \"e53430b0-9def-4b4d-976d-bb57e2f55bf1\",\n    \"4f2d322d-bd83-4742-921f-5050a10fb1d3\",\n    \"ee75caa4-ecb7-484b-956b-b54b1ab855b4\",\n    \"acf9bc25-dffe-446f-ad55-89b535c0ebe8\",\n    \"ea41d04f-1367-43d6-ae4c-f4f3ebaefa94\",\n    \"3751a69e-e56f-456c-bc84-1058c023860f\"\n  ],\n  \"Coffee\": [\n    \"db690838-cfa7-4edd-be1f-2f36c87242bf\",\n    \"ff9b6b56-afa8-474f-9ddc-946cedbab349\",\n    \"21020775-84c6-40d1-a4c4-60f1400fe58c\",\n    \"b6041fbc-d2d4-4057-a30e-93416fefdd4f\",\n    \"561ead00-1919-4452-beb4-e1c45d8f621c\",\n    \"ac7c11f0-b198-4e7d-b9f8-3d5ed137792a\",\n    \"bd700dd1-0d8a-4eda-8c00-75932849b18c\",\n    \"c19f1b14-d8e1-476e-8b1e-dc6bd682c8fd\",\n    \"6c30fdd6-5e2d-4870-8301-f7381cfddde4\",\n    \"d4334135-d84c-4312-aa46-25ee4ce43bea\",\n    \"32c1a940-9c46-4dba-9c9c-dcbf67c9d912\",\n    \"0b1255cb-12b6-4010-9607-1ae147653db3\",\n    \"296bd7c1-c087-4471-b3d7-04707fddd438\",\n    \"c2afaa46-1109-40f6-a52c-2e8036909e0d\",\n    \"f5b2aaca-5460-4d7b-ba04-7ea53af406f0\",\n    \"28ab4b9d-7926-411c-a6d7-e8f629d959bc\",\n    \"e323fefe-adb6-4f1c-83c6-4ce0c3687231\"\n  ],\n  \"Milk Shakes\": [\n    \"aac1015c-436e-46d8-aa0f-7835abd0e837\",\n    \"82aedc87-16e6-4d27-8c42-cafec39a3c61\",\n    \"bca326f9-3f9a-465e-9710-f4c41c13dc4c\",\n    \"608a21f0-fee7-404e-a649-5e7e345c6d6f\",\n    \"787e9ec0-5701-473d-8f6d-b29ddfa5f68e\",\n    \"128ac9a6-a7f6-45c9-b4cc-a5bec2df442c\",\n    \"38f0fd87-4562-40ee-aea2-0131b156ef5c\"\n  ],\n  \"LUNCH AND DINNER\": [\n    \"27d624ae-9b78-4ea8-899a-b1fa33abe874\",\n    \"b9d883c4-c272-4918-a8c0-d7dc4c62d3c7\",\n    \"f043b2fb-982f-4d81-89e6-c0cc1581730a\",\n    \"81ab19a0-9e52-4302-be37-39db47289e02\",\n    \"7ec9c684-8aca-4c5c-8f31-e589149287c1\",\n    \"73732403-909c-45b5-b484-8ee20b177802\",\n    \"a69e6240-c11b-4f30-bf2d-3bdf7abc718a\",\n    \"6543c88c-0b46-492c-a474-d6365399b680\",\n    \"5e7a7223-8e58-4c9a-963e-42668932f0b5\",\n    \"34a078f0-2d31-498f-a851-472ad7f253a7\",\n    \"6f9f1eb4-0828-4d09-abe1-8261e6350318\",\n    \"acd62f0c-8ad0-4c40-afae-d626689d0419\",\n    \"1e329f46-c709-4e8d-8626-038c458ec8fc\",\n    \"ea006f7a-ac03-44b3-a4a3-bc0ff35ca139\",\n    \"de2b4341-3cd4-4e3d-9bd6-24d60483a410\",\n    \"f76b30ec-0cb9-4231-b9f4-cac88d61d155\",\n    \"aa006eaf-5c8a-41cf-bf22-1f9b35506a04\",\n    \"c2ad0fd7-fe93-41d4-99a7-ac1075a71ad5\",\n    \"772e6c9a-a440-482f-b250-d057be574977\",\n    \"d91873ce-b3de-47f5-b38a-e95d48c15987\",\n    \"b27c853a-0ae7-4938-8ab1-7a27daf310d1\",\n    \"666dad6e-84b0-411e-b4c9-53b13295c9fd\",\n    \"3ec48b0d-b525-4739-b348-d08803b30ee1\",\n    \"0a0e0a55-7839-49a3-99df-aa1d9bda88fa\",\n    \"1dc84a6c-6eba-4a59-913c-18081cde08e6\",\n    \"8962500a-d081-468b-a55d-99b8a73714a5\",\n    \"faaccc37-272b-4602-978a-d864dd3eb91a\",\n    \"3cff858d-6f20-4ae1-aba4-f6ccb725af01\"\n  ],\n  \"Burgers\": [\n    \"9b7d88d6-396f-45bb-8046-c7745ed38f20\",\n    \"98a4d37f-9d1c-4b2d-8328-bb31ec017d50\",\n    \"6c37caf0-cdce-4474-be21-2583054cc59a\",\n    \"ae269f8d-a427-4c81-b7f3-41bd6f7b1b2a\",\n    \"4a6876be-ceab-49fb-bdf6-4eb1c5be2fb7\",\n    \"d9b2d2ce-24a0-4fae-a3d0-9fdf4cbf6126\",\n    \"c0d17947-6f81-443f-a2f7-5644f6a1404f\"\n  ],\n  \"Fetira\": [\n    \"b07f936d-ff9b-45ba-8786-8976285b034c-small\",\n    \"b07f936d-ff9b-45ba-8786-8976285b034c-medium\",\n    \"42c7c6fe-222c-4069-83d4-101d4c79d336-small\",\n    \"42c7c6fe-222c-4069-83d4-101d4c79d336-medium\",\n    \"f80ebd63-d670-4578-aeb9-54c7bcd2de51-small\",\n    \"f80ebd63-d670-4578-aeb9-54c7bcd2de51-medium\",\n    \"a23bad44-5d03-408c-99d9-c588712abe16-small\",\n    \"a23bad44-5d03-408c-99d9-c588712abe16-medium\"\n  ],\n  \"SAB/CLUB SANDWICH\": [\n    \"98e78fab-2e17-4b95-b46f-3a1e1cf16958\",\n    \"3f639d4b-9abc-4013-a3b1-c8c017b09c05\",\n    \"8299eaa7-76e3-4e1a-ad7e-b9936436f5bb\",\n    \"635e8985-6980-4cf1-bd90-575a6c14f232\",\n    \"c3f7ee1f-e747-4bf8-a017-096c63c49853\"\n  ],\n  \"SHAWARMA\": [\n    \"45e4b568-28f9-418e-9c3b-651ea64756aa\",\n    \"a6c95340-2594-40d6-b979-d3ba204ba576\",\n    \"40ac35b1-bdc2-420c-9a95-cf46cfe92326\",\n    \"8f1e4802-c1bf-4070-9ade-7befb08282a4\",\n    \"a4c0feb5-fe67-4eeb-aabe-c8eca31840b7\"\n  ],\n  \"Mojito\": [\n    \"99902184-03f8-4a6e-baf7-bff91ebf7e80\",\n    \"9161aaf5-6c3b-4793-8504-ce3c67a1b624\",\n    \"e0049354-5a85-45c8-ab03-c8d6ca270206\",\n    \"c4e4c02c-1d3b-4b3e-9381-c931b32f8eaa\",\n    \"a99efb44-1da2-4023-9fc8-bdddee44ff9b\",\n    \"0d263a29-2357-457f-82bc-8113dcf3fb2c\",\n    \"51a133b2-af1a-4952-b6dd-6f76ae6bcee3\"\n  ],\n  \"Breakfast Menu\": [\n    \"33dab208-20fb-447b-87b6-1fa959b5983c\",\n    \"4cabbb56-881e-4d76-97f5-61d3a0c0451c\",\n    \"122f8161-3708-476b-b50a-83db3aea9c0d\",\n    \"362a9c31-092b-4052-874c-d55b0e5bf5c9\",\n    \"2ef42986-f81c-4d78-b9b7-aed9b80d9ff5\",\n    \"3b06e198-b3a8-48c9-9287-8221547044b4\",\n    \"668d6189-c3b7-43f1-8de4-46f4ba2789dc\",\n    \"2a61f696-df01-49ba-ac23-a4cbf068e03d\",\n    \"fb1ccf52-d392-4e12-aba3-b7fef0ba1914\",\n    \"44044a84-8dbc-4b72-89e1-517c6afcaa4b\",\n    \"9e45baf4-5d47-4abe-9a87-2cd7e71b5df0\",\n    \"37573d3c-6217-4f89-938d-c7474e6fda07\",\n    \"cd026efe-d3fe-4b69-88ce-07cff4825d37\",\n    \"8b0ae4ca-db20-4e10-bfcd-261f099ed9e5\",\n    \"54c1ab0a-994b-41ef-b784-1ee659650fbd\"\n  ],\n  \"PIZZA\": [\n    \"3485014a-a2bf-4a55-9836-f6febf9273d9-small\",\n    \"3485014a-a2bf-4a55-9836-f6febf9273d9-medium\",\n    \"3485014a-a2bf-4a55-9836-f6febf9273d9-large\",\n    \"bbe89e08-9c71-4038-a94b-27d768708156-small\",\n    \"bbe89e08-9c71-4038-a94b-27d768708156-medium\",\n    \"bbe89e08-9c71-4038-a94b-27d768708156-large\",\n    \"146f6336-0320-4b58-9c20-f5cc706f90f1-small\",\n    \"146f6336-0320-4b58-9c20-f5cc706f90f1-medium\",\n    \"146f6336-0320-4b58-9c20-f5cc706f90f1-large\",\n    \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-small\",\n    \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-medium\",\n    \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-large\",\n    \"c3902e7d-6630-4a93-a56f-0cd84db243c9-small\",\n    \"c3902e7d-6630-4a93-a56f-0cd84db243c9-medium\",\n    \"c3902e7d-6630-4a93-a56f-0cd84db243c9-large\",\n    \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-small\",\n    \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-medium\",\n    \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-large\",\n    \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-small\",\n    \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-medium\",\n    \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-large\",\n    \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-small\",\n    \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-medium\",\n    \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-large\",\n    \"842dfa8f-333d-4cc9-91c8-764832805b0b-small\",\n    \"842dfa8f-333d-4cc9-91c8-764832805b0b-medium\",\n    \"842dfa8f-333d-4cc9-91c8-764832805b0b-large\"\n  ],\n  \"Soda Drinks & Water\": [\n    \"f4ecd956-d724-4d1d-b520-10d8555aac6d\",\n    \"256a4f54-3057-44a2-9867-3135020596e5\",\n    \"dad6a185-eb35-42b8-b579-c82f19c18279\",\n    \"265278cd-6e85-4431-9d7c-f524e95de989\",\n    \"96773e47-0e9c-4e5a-bd6c-b43c7081a262\"\n  ],\n  \"Iced Tea\": [\n    \"b9e3d75a-6c85-4be4-bd1f-a28ad97efe48\",\n    \"d8076abc-1588-4ecd-9f11-8a917ef02dfc\",\n    \"833b3409-7fd7-4e37-84d9-478f6a615732\",\n    \"4078f500-675b-4f92-b02d-e2ef74ff53d6\",\n    \"e448d3f7-14d3-4cae-bc30-5174d643d9ea\"\n  ]\n};\n\nconst CATEGORIES = [\n  { id: 'cat_breakfast', en: 'Breakfast', so: 'Quraac', header: { en: 'BREAKFAST', so: 'QURAAC' },\n    sections: [{ title: 'Breakfast', ids: ITEMS['Breakfast Menu'] }, { title: 'Coffee', ids: ITEMS['Coffee'].slice(0, 8) }, { title: 'Tea', ids: ITEMS['Tea'].slice(0, 7) }] },\n  { id: 'cat_lunch', en: 'Lunch & Dinner', so: 'Qado & Casho', header: { en: 'LUNCH AND DINNER', so: 'QADO IYO CASHO' },\n    sections: [{ title: 'Lunch & Dinner', ids: ITEMS['LUNCH AND DINNER'] }, { title: 'Drinks', ids: ['256a4f54-3057-44a2-9867-3135020596e5', '265278cd-6e85-4431-9d7c-f524e95de989'] }] },\n  { id: 'cat_fastfood', en: 'Fast Food', so: 'Fast Food', header: { en: 'FAST FOOD', so: 'FAST FOOD' },\n    sections: [{ title: 'Burgers', ids: ITEMS['Burgers'] }, { title: 'Sandwiches', ids: ITEMS['SAB/CLUB SANDWICH'] }, { title: 'Shawarma', ids: ITEMS['SHAWARMA'] }, { title: 'Fetira', ids: ITEMS['Fetira'] }, { title: 'Soda & Water', ids: ITEMS['Soda Drinks & Water'] }] },\n  { id: 'cat_pizza', en: 'Pizza', so: 'Pizza', header: { en: 'PIZZA', so: 'PIZZA' },\n    sections: [...[{\"title\": \"Chicken Pizza\", \"ids\": [\"3485014a-a2bf-4a55-9836-f6febf9273d9-large\", \"3485014a-a2bf-4a55-9836-f6febf9273d9-medium\", \"3485014a-a2bf-4a55-9836-f6febf9273d9-small\"]}, {\"title\": \"Hawaiian Pizza\", \"ids\": [\"bbe89e08-9c71-4038-a94b-27d768708156-large\", \"bbe89e08-9c71-4038-a94b-27d768708156-medium\", \"bbe89e08-9c71-4038-a94b-27d768708156-small\"]}, {\"title\": \"Margarita Pizza\", \"ids\": [\"146f6336-0320-4b58-9c20-f5cc706f90f1-large\", \"146f6336-0320-4b58-9c20-f5cc706f90f1-medium\", \"146f6336-0320-4b58-9c20-f5cc706f90f1-small\"]}, {\"title\": \"Meat Pizza\", \"ids\": [\"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-large\", \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-medium\", \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-small\"]}, {\"title\": \"Mixed Pizza\", \"ids\": [\"c3902e7d-6630-4a93-a56f-0cd84db243c9-large\", \"c3902e7d-6630-4a93-a56f-0cd84db243c9-medium\", \"c3902e7d-6630-4a93-a56f-0cd84db243c9-small\"]}, {\"title\": \"Mushroom Pizza\", \"ids\": [\"ccd23b02-24d1-4c5b-9b4e-b25465155f51-large\", \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-medium\", \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-small\"]}, {\"title\": \"Special Pizza\", \"ids\": [\"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-large\", \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-medium\", \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-small\"]}, {\"title\": \"Tuna Pizza\", \"ids\": [\"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-large\", \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-medium\", \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-small\"]}, {\"title\": \"Vegetable Pizza\", \"ids\": [\"842dfa8f-333d-4cc9-91c8-764832805b0b-large\", \"842dfa8f-333d-4cc9-91c8-764832805b0b-medium\", \"842dfa8f-333d-4cc9-91c8-764832805b0b-small\"]}], { title: 'Soda & Water', ids: ITEMS['Soda Drinks & Water'] }] },\n  { id: 'cat_drinks', en: 'Drinks', so: 'Sharaabo', header: { en: 'DRINKS', so: 'SHARAABO' },\n    sections: [{ title: 'Smoothies', ids: ITEMS['Smoothies'] }, { title: 'Milk Shakes', ids: ITEMS['Milk Shakes'] }, { title: 'Mojito', ids: ITEMS['Mojito'] }, { title: 'Soda & Water', ids: ITEMS['Soda Drinks & Water'] }] },\n  { id: 'cat_coffee', en: 'Coffee', so: 'Coffee', header: { en: 'COFFEE', so: 'COFFEE' },\n    sections: [{ title: 'Coffee', ids: ITEMS['Coffee'] }] },\n  { id: 'cat_tea', en: 'Tea', so: 'Shaah', header: { en: 'TEA', so: 'SHAAH' },\n    sections: [{ title: 'Tea', ids: ITEMS['Tea'] }, { title: 'Iced drinks', ids: ITEMS['Iced Tea'] }] },\n];\n\n// Names for order summaries (Meta's cart only sends IDs and prices)\nconst NAMES = {\n  \"a02798a1-e142-4b66-b880-67e1fe33474d\": \"Alhabasha Juice\",\n  \"4021118b-e29c-4ddd-b010-1b23e66ec100\": \"Alhabasha Tea\",\n  \"812eba07-8a92-4def-80b8-f4b6a69356fb\": \"Almarai tea\",\n  \"db690838-cfa7-4edd-be1f-2f36c87242bf\": \"Americano\",\n  \"aac1015c-436e-46d8-aa0f-7835abd0e837\": \"Avocado Shake\",\n  \"0cca109f-ddce-41ec-ad3c-70dab0a63b4a\": \"Avocado Smoothies\",\n  \"82aedc87-16e6-4d27-8c42-cafec39a3c61\": \"Banana  Shake\",\n  \"40717e5d-87ce-45fe-9279-1a0fc0820206\": \"Banana Smoothies\",\n  \"27d624ae-9b78-4ea8-899a-b1fa33abe874\": \"BAYE'AYNAT\",\n  \"9b7d88d6-396f-45bb-8046-c7745ed38f20\": \"Beef Burger\",\n  \"b07f936d-ff9b-45ba-8786-8976285b034c-small\": \"Beef Fetira - Small\",\n  \"b07f936d-ff9b-45ba-8786-8976285b034c-medium\": \"Beef Fetira - Medium\",\n  \"98e78fab-2e17-4b95-b46f-3a1e1cf16958\": \"Beef Sandwich\",\n  \"45e4b568-28f9-418e-9c3b-651ea64756aa\": \"Beef Shawarma\",\n  \"ff9b6b56-afa8-474f-9ddc-946cedbab349\": \"Black Coffee\",\n  \"4a153cf3-8ecf-4b2f-a7c6-7c0261ee7a43\": \"Black Tea\",\n  \"99902184-03f8-4a6e-baf7-bff91ebf7e80\": \"Blueberry  Mojito\",\n  \"b9d883c4-c272-4918-a8c0-d7dc4c62d3c7\": \"BOZENA SHIRO\",\n  \"33dab208-20fb-447b-87b6-1fa959b5983c\": \"Cambaabur\",\n  \"c1225b30-8055-4b69-9943-cf90a89e2092\": \"Camel Milk Tea\",\n  \"21020775-84c6-40d1-a4c4-60f1400fe58c\": \"Cappuccino\",\n  \"b6041fbc-d2d4-4057-a30e-93416fefdd4f\": \"Caramel Latte\",\n  \"f043b2fb-982f-4d81-89e6-c0cc1581730a\": \"CHECKEN FIRFIR\",\n  \"3f639d4b-9abc-4013-a3b1-c8c017b09c05\": \"Checking Sandwich\",\n  \"98a4d37f-9d1c-4b2d-8328-bb31ec017d50\": \"Cheese Burger\",\n  \"4cabbb56-881e-4d76-97f5-61d3a0c0451c\": \"Cheese Omelets\",\n  \"42c7c6fe-222c-4069-83d4-101d4c79d336-small\": \"Chicken fetira - Small\",\n  \"42c7c6fe-222c-4069-83d4-101d4c79d336-medium\": \"Chicken fetira - Medium\",\n  \"3485014a-a2bf-4a55-9836-f6febf9273d9-small\": \"CHICKEN PIZZA - Small\",\n  \"3485014a-a2bf-4a55-9836-f6febf9273d9-medium\": \"CHICKEN PIZZA - Medium\",\n  \"3485014a-a2bf-4a55-9836-f6febf9273d9-large\": \"CHICKEN PIZZA - Large\",\n  \"a6c95340-2594-40d6-b979-d3ba204ba576\": \"Chicken Shawarma\",\n  \"81ab19a0-9e52-4302-be37-39db47289e02\": \"CHIKINA TIBS\",\n  \"bca326f9-3f9a-465e-9710-f4c41c13dc4c\": \"Chocolate  Shake\",\n  \"9161aaf5-6c3b-4793-8504-ce3c67a1b624\": \"Classic Mojito\",\n  \"f4ecd956-d724-4d1d-b520-10d8555aac6d\": \"Coca Cola\",\n  \"6d280302-cde2-4a7b-aa40-a257c09169e8\": \"Cocktail Smoothies\",\n  \"e0049354-5a85-45c8-ab03-c8d6ca270206\": \"Coconut  Mojito\",\n  \"6c37caf0-cdce-4474-be21-2583054cc59a\": \"Crispy Checking Burger\",\n  \"776dc43a-58b8-469a-b1d5-3473ab6c30ce\": \"Dawa Tea\",\n  \"7ec9c684-8aca-4c5c-8f31-e589149287c1\": \"DORO WAT\",\n  \"ae269f8d-a427-4c81-b7f3-41bd6f7b1b2a\": \"Double Burger\",\n  \"561ead00-1919-4452-beb4-e1c45d8f621c\": \"Espresso\",\n  \"ac7c11f0-b198-4e7d-b9f8-3d5ed137792a\": \"Esprsso shake\",\n  \"bd700dd1-0d8a-4eda-8c00-75932849b18c\": \"Ethiopian Coffee\",\n  \"256a4f54-3057-44a2-9867-3135020596e5\": \"Fanta\",\n  \"73732403-909c-45b5-b484-8ee20b177802\": \"FIYEL TIBS\",\n  \"122f8161-3708-476b-b50a-83db3aea9c0d\": \"Foul Medames\",\n  \"54c1ab0a-994b-41ef-b784-1ee659650fbd\": \"French Toast\",\n  \"362a9c31-092b-4052-874c-d55b0e5bf5c9\": \"Fried Egg\",\n  \"a69e6240-c11b-4f30-bf2d-3bdf7abc718a\": \"GASLIGHT\",\n  \"6543c88c-0b46-492c-a474-d6365399b680\": \"GOMEN BE SIGA\",\n  \"e53430b0-9def-4b4d-976d-bb57e2f55bf1\": \"Green Tea\",\n  \"4a6876be-ceab-49fb-bdf6-4eb1c5be2fb7\": \"Hawaiian Burger\",\n  \"bbe89e08-9c71-4038-a94b-27d768708156-small\": \"HAWAIIAN PIZZA - Small\",\n  \"bbe89e08-9c71-4038-a94b-27d768708156-medium\": \"HAWAIIAN PIZZA - Medium\",\n  \"bbe89e08-9c71-4038-a94b-27d768708156-large\": \"HAWAIIAN PIZZA - Large\",\n  \"8299eaa7-76e3-4e1a-ad7e-b9936436f5bb\": \"Hawaiian Sandwich\",\n  \"c19f1b14-d8e1-476e-8b1e-dc6bd682c8fd\": \"Hot Chocolate\",\n  \"b9e3d75a-6c85-4be4-bd1f-a28ad97efe48\": \"Iced caramel latte\",\n  \"d8076abc-1588-4ecd-9f11-8a917ef02dfc\": \"Iced Chocolate\",\n  \"833b3409-7fd7-4e37-84d9-478f6a615732\": \"Iced Matcha\",\n  \"4078f500-675b-4f92-b02d-e2ef74ff53d6\": \"Iced mocah\",\n  \"e448d3f7-14d3-4cae-bc30-5174d643d9ea\": \"Karkade Tea\",\n  \"5e7a7223-8e58-4c9a-963e-42668932f0b5\": \"KEY WAT\",\n  \"2ef42986-f81c-4d78-b9b7-aed9b80d9ff5\": \"Kidney (Kilyo)\",\n  \"34a078f0-2d31-498f-a851-472ad7f253a7\": \"KIKIL\",\n  \"6f9f1eb4-0828-4d09-abe1-8261e6350318\": \"KITFO\",\n  \"acd62f0c-8ad0-4c40-afae-d626689d0419\": \"KITFO FIRFIR\",\n  \"1e329f46-c709-4e8d-8626-038c458ec8fc\": \"KITFO SHIRO\",\n  \"6c30fdd6-5e2d-4870-8301-f7381cfddde4\": \"Latte Choco\",\n  \"c4e4c02c-1d3b-4b3e-9381-c931b32f8eaa\": \"Lemon Mojito\",\n  \"4f2d322d-bd83-4742-921f-5050a10fb1d3\": \"Lemon Tea\",\n  \"ee75caa4-ecb7-484b-956b-b54b1ab855b4\": \"Lipton Tea\",\n  \"d4334135-d84c-4312-aa46-25ee4ce43bea\": \"Macchiato\",\n  \"ea006f7a-ac03-44b3-a4a3-bc0ff35ca139\": \"MAHBARAWI\",\n  \"608a21f0-fee7-404e-a649-5e7e345c6d6f\": \"Mango  Shake\",\n  \"2115c514-7ba9-484c-b7e2-1f043e34f47b\": \"Mango Smoothies\",\n  \"146f6336-0320-4b58-9c20-f5cc706f90f1-small\": \"MARGARITA PIZZA - Small\",\n  \"146f6336-0320-4b58-9c20-f5cc706f90f1-medium\": \"MARGARITA PIZZA - Medium\",\n  \"146f6336-0320-4b58-9c20-f5cc706f90f1-large\": \"MARGARITA PIZZA - Large\",\n  \"32c1a940-9c46-4dba-9c9c-dcbf67c9d912\": \"Matcha latte\",\n  \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-small\": \"MEAT PIZZA - Small\",\n  \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-medium\": \"MEAT PIZZA - Medium\",\n  \"8a77a19b-cdc9-4f86-95aa-f93d4b88bf71-large\": \"MEAT PIZZA - Large\",\n  \"acf9bc25-dffe-446f-ad55-89b535c0ebe8\": \"Mint Dawa Tea\",\n  \"de2b4341-3cd4-4e3d-9bd6-24d60483a410\": \"MISTO FIRFIR\",\n  \"f76b30ec-0cb9-4231-b9f4-cac88d61d155\": \"MISTO WAT\",\n  \"635e8985-6980-4cf1-bd90-575a6c14f232\": \"Mix Sandwich\",\n  \"40ac35b1-bdc2-420c-9a95-cf46cfe92326\": \"Mix Shawarma\",\n  \"f80ebd63-d670-4578-aeb9-54c7bcd2de51-small\": \"Mixed Fetira - Small\",\n  \"f80ebd63-d670-4578-aeb9-54c7bcd2de51-medium\": \"Mixed Fetira - Medium\",\n  \"c3902e7d-6630-4a93-a56f-0cd84db243c9-small\": \"MIXED PIZZA - Small\",\n  \"c3902e7d-6630-4a93-a56f-0cd84db243c9-medium\": \"MIXED PIZZA - Medium\",\n  \"c3902e7d-6630-4a93-a56f-0cd84db243c9-large\": \"MIXED PIZZA - Large\",\n  \"0b1255cb-12b6-4010-9607-1ae147653db3\": \"Mocha latte\",\n  \"296bd7c1-c087-4471-b3d7-04707fddd438\": \"Mojito mango\",\n  \"aa006eaf-5c8a-41cf-bf22-1f9b35506a04\": \"MOOFO SOMALI\",\n  \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-small\": \"MUSHROOM PIZZA - Small\",\n  \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-medium\": \"MUSHROOM PIZZA - Medium\",\n  \"ccd23b02-24d1-4c5b-9b4e-b25465155f51-large\": \"MUSHROOM PIZZA - Large\",\n  \"3b06e198-b3a8-48c9-9287-8221547044b4\": \"NORMAL BEANS\",\n  \"c2ad0fd7-fe93-41d4-99a7-ac1075a71ad5\": \"NORMAL FIRFIR\",\n  \"772e6c9a-a440-482f-b250-d057be574977\": \"NORMAL SHIRO\",\n  \"d91873ce-b3de-47f5-b38a-e95d48c15987\": \"NORMAL TIBS\",\n  \"668d6189-c3b7-43f1-8de4-46f4ba2789dc\": \"Omelet\",\n  \"cd08d117-c0f4-4927-b59d-1889deaf49ab\": \"Orange Juice\",\n  \"787e9ec0-5701-473d-8f6d-b29ddfa5f68e\": \"Oreo Shake\",\n  \"2a61f696-df01-49ba-ac23-a4cbf068e03d\": \"Pancake\",\n  \"426787c1-860c-44c9-8d34-0dc5f4637c4f\": \"Papaya Smoothies\",\n  \"a99efb44-1da2-4023-9fc8-bdddee44ff9b\": \"Passion  Mojito\",\n  \"0d263a29-2357-457f-82bc-8113dcf3fb2c\": \"Pineapple Mojito\",\n  \"e323fefe-adb6-4f1c-83c6-4ce0c3687231\": \"Red Valvet Cake\",\n  \"fb1ccf52-d392-4e12-aba3-b7fef0ba1914\": \"Sandwich Egg\",\n  \"44044a84-8dbc-4b72-89e1-517c6afcaa4b\": \"Scramble egg\",\n  \"9e45baf4-5d47-4abe-9a87-2cd7e71b5df0\": \"Shifeyn\",\n  \"b27c853a-0ae7-4938-8ab1-7a27daf310d1\": \"SHIRO TUNA\",\n  \"ea41d04f-1367-43d6-ae4c-f4f3ebaefa94\": \"Somali Tea\",\n  \"dad6a185-eb35-42b8-b579-c82f19c18279\": \"Sparkling Water\",\n  \"37573d3c-6217-4f89-938d-c7474e6fda07\": \"Special Beans\",\n  \"cd026efe-d3fe-4b69-88ce-07cff4825d37\": \"Special Cheese Omlate\",\n  \"666dad6e-84b0-411e-b4c9-53b13295c9fd\": \"Special compo\",\n  \"3ec48b0d-b525-4739-b348-d08803b30ee1\": \"SPECIAL FIRFIR\",\n  \"8b0ae4ca-db20-4e10-bfcd-261f099ed9e5\": \"Special Foul\",\n  \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-small\": \"SPECIAL PIZZA - Small\",\n  \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-medium\": \"SPECIAL PIZZA - Medium\",\n  \"9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724-large\": \"SPECIAL PIZZA - Large\",\n  \"265278cd-6e85-4431-9d7c-f524e95de989\": \"Sprite\",\n  \"51a133b2-af1a-4952-b6dd-6f76ae6bcee3\": \"Strawberry  Mojito\",\n  \"128ac9a6-a7f6-45c9-b4cc-a5bec2df442c\": \"Strawberry  Shake\",\n  \"052caff1-d51d-4f78-85a7-de1ca47520f6\": \"Strawberry  Smoothies\",\n  \"0a0e0a55-7839-49a3-99df-aa1d9bda88fa\": \"SUF FITFIT\",\n  \"1dc84a6c-6eba-4a59-913c-18081cde08e6\": \"TAGABINO\",\n  \"c2afaa46-1109-40f6-a52c-2e8036909e0d\": \"Tea whith coffee\",\n  \"f5b2aaca-5460-4d7b-ba04-7ea53af406f0\": \"Tomoca Coffee\",\n  \"8962500a-d081-468b-a55d-99b8a73714a5\": \"TRIPA\",\n  \"c3f7ee1f-e747-4bf8-a017-096c63c49853\": \"tuna Avocado Sandwich\",\n  \"a23bad44-5d03-408c-99d9-c588712abe16-small\": \"Tuna Fetira - Small\",\n  \"a23bad44-5d03-408c-99d9-c588712abe16-medium\": \"Tuna Fetira - Medium\",\n  \"faaccc37-272b-4602-978a-d864dd3eb91a\": \"TUNA FIRFIR\",\n  \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-small\": \"TUNA PIZZA - Small\",\n  \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-medium\": \"TUNA PIZZA - Medium\",\n  \"cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a-large\": \"TUNA PIZZA - Large\",\n  \"8f1e4802-c1bf-4070-9ade-7befb08282a4\": \"Tuna Shawarma\",\n  \"38f0fd87-4562-40ee-aea2-0131b156ef5c\": \"Vanilla  Shake\",\n  \"842dfa8f-333d-4cc9-91c8-764832805b0b-small\": \"VEGETABLE PIZZA - Small\",\n  \"842dfa8f-333d-4cc9-91c8-764832805b0b-medium\": \"VEGETABLE PIZZA - Medium\",\n  \"842dfa8f-333d-4cc9-91c8-764832805b0b-large\": \"VEGETABLE PIZZA - Large\",\n  \"a4c0feb5-fe67-4eeb-aabe-c8eca31840b7\": \"Vegetable Shawarma\",\n  \"96773e47-0e9c-4e5a-bd6c-b43c7081a262\": \"Water\",\n  \"06209870-433d-4172-b3aa-9c46fa2dfa2e\": \"Watermelon Juice\",\n  \"3cff858d-6f20-4ae1-aba4-f6ccb725af01\": \"ZILLZILL TIBS\",\n  \"3751a69e-e56f-456c-bc84-1058c023860f\": \"Shaah Laws\",\n  \"d9b2d2ce-24a0-4fae-a3d0-9fdf4cbf6126\": \"Double Beef Burger\",\n  \"c0d17947-6f81-443f-a2f7-5644f6a1404f\": \"Double Chicken Burger\",\n  \"28ab4b9d-7926-411c-a6d7-e8f629d959bc\": \"Caffe latte\"\n};\n\n// ------------------------------ TEXTS ------------------------------\nconst T = {\n  en: {\n    image: 'Welcome to Al Habasha! 🍽️',\n    main: 'Fresh food in Hargeisa, delivery or pickup. How can we help?',\n    mainBtns: [['m_menu', 'Menu'], ['m_location', 'Location'], ['m_support', 'Support']],\n    chooseCat: 'Choose a category', listBtn: 'View options',\n    products: 'Have a look at what we have. Add what you like to your cart and send it to us.',\n    gotOrder: 'Thank you, we got your order! 🍽️ How would you like it?',\n    orderBtns: [['o_delivery', 'Delivery'], ['o_pickup', 'Pickup'], ['o_booking', 'Book a table']],\n    askLoc: 'Where should we deliver? Tap below to send your location.',\n    pickup: \"Great, your order will be ready for pickup. 🍽️ We'll message you when it's ready. Al Habasha Restaurant, Hargeisa.\",\n    booking: 'Tap below to fill in the table booking form.', bookingCta: 'Fill in the form',\n    final: 'Thank you for choosing Al Habasha! 🍽️ Our team will message you shortly with your total and payment details.',\n    failed: \"Sorry, we had a small problem sending your order through. Don't worry, our team will call you shortly to confirm it.\",\n    location: 'Check out our location:', mapsBtn: 'Google Maps',\n    handoff: 'Our team will reply to you here shortly. 🙌',\n    summary: 'Your order', total: 'Total', noCart: 'Your cart is empty. Tap Menu to start an order.',\n  },\n  so: {\n    image: 'Ku soo dhawoow Al Habasha! 🍽️',\n    main: 'Cunto ethiopian ugu kaalay Al Habasha macmiil sideen kuugu adeegna',\n    mainBtns: [['m_menu', 'Menu'], ['m_location', 'Location'], ['m_support', 'Support (cawimaad)']],\n    chooseCat: 'Dooro qaybta', listBtn: 'Taabo',\n    products: 'Soo dhawoow oo eeg waxa aan hayno macmiil',\n    gotOrder: 'Mahadsanid macmiil, dalabkaaga waan qaadnay! 🍽️ Sidee baad u jeceshahay inaad u hesho?',\n    orderBtns: [['o_delivery', 'Delivery'], ['o_pickup', 'Pickup (dalba u imo)'], ['o_booking', 'Booking']],\n    askLoc: 'Xaggee baan cuntada kuugu keena macmiil? Hoos ka taabo si aad goobta aad joogtid noogu soo dirto. 📍✨',\n    pickup: 'Mahadsanid macmiil! Marka uu dalabkaagu diyaar noqdo waan ku soo ogeysiin doonnaa. 🙌✨',\n    booking: 'Taabo hoos si aad u buuxiso foomka ballansashada miiska 😋🎉', bookingCta: 'Fill in the form',\n    final: 'Waad ku mahadsan tahay macmiil doorashada Al Habasha! 🍽️ Shaqaalahayaga ayaa hadda kuu soo diri doona xisaabta iyo qaabka lacag bixinta.',\n    failed: 'Waan ka xumahay, dhibaato yar ayaa ka dhacday gudbinta dalabkaaga. Ha welwelin, kooxdayadu waxay kuu soo wici doonaan dhowaan si ay u xaqiijiyaan.',\n    location: 'Goobta Al Habasha kutaalo', mapsBtn: 'Google Maps',\n    handoff: 'Shaqaalahayaga ayaa dhowaan halkan kugu soo jawaabi doona. 🙌',\n    summary: 'Dalabkaaga', total: 'Wadarta', noCart: 'Dalab ma jiro. Taabo Menu si aad u dalbato.',\n  },\n};\nconst WELCOME_CAPTION = 'Welcome to Al Habasha! 🍽️\\nSoo dhawoow Al Habasha!';\nconst RESTART_WORDS = ['start', 'hi', 'hello', 'hey', 'salam', 'salaam', 'asc', 'menu', 'bilow'];\n\n// =========================== BOT LOGIC ===========================\nconst S = $getWorkflowStaticData('global');\nS.users = S.users || {};\nS.seen = S.seen || [];\nconst out = [];\nconst sendUrl = `https://graph.facebook.com/${CONFIG.graphVersion}/${CONFIG.phoneNumberId}/messages`;\nconst cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };\nconst money = (n, cur) => (cur === 'USD' ? '$' : cur + ' ') + Number(n).toFixed(2);\nconst msg = (to, m) => ({ messaging_product: 'whatsapp', recipient_type: 'individual', to, ...m });\nconst send = (to, m) => out.push({ json: { action: 'send', url: sendUrl, body: msg(to, m) } });\n\nconst sendText = (to, body) => send(to, { type: 'text', text: { body: cut(body, 4096), preview_url: false } });\nconst sendButtons = (to, body, btns) => send(to, { type: 'interactive', interactive: { type: 'button', body: { text: cut(body, 1024) },\n  action: { buttons: btns.slice(0, 3).map(([id, title]) => ({ type: 'reply', reply: { id, title: cut(title, 20) } })) } } });\n\nfunction welcome(to) {\n  send(to, { type: 'video', video: { link: CONFIG.welcomeVideoUrl, caption: WELCOME_CAPTION } });\n  sendButtons(to, 'Choose your language / Dooro luuqadda', [['lang_en', 'English'], ['lang_so', 'Somali']]);\n}\nfunction mainMenu(to, L) {\n  send(to, { type: 'image', image: { link: CONFIG.logoUrl, caption: T[L].image } });\n  sendButtons(to, T[L].main, T[L].mainBtns);\n}\nfunction mainMenuShort(to, L) { sendButtons(to, T[L].main, T[L].mainBtns); }\nfunction categoryList(to, L) {\n  send(to, { type: 'interactive', interactive: { type: 'list', body: { text: T[L].chooseCat },\n    action: { button: cut(T[L].listBtn, 20), sections: [{ title: 'Menu', rows: CATEGORIES.slice(0, 10).map(c => ({ id: c.id, title: cut(c[L], 24) })) }] } } });\n}\nfunction productList(to, L, cat) {\n  // Meta limits: max 10 sections, 30 products in total, section titles max 24 chars\n  const used = new Set(); let count = 0; const sections = [];\n  for (const sec of cat.sections) {\n    if (sections.length >= 10) break;\n    const items = [];\n    for (const id of sec.ids) { if (count >= 30) break; if (used.has(id)) continue; used.add(id); items.push({ product_retailer_id: id }); count++; }\n    if (items.length) sections.push({ title: cut(sec.title, 24), product_items: items });\n  }\n  if (!sections.length) {\n    // No item IDs filled in for this category yet: open the whole catalog instead\n    send(to, { type: 'interactive', interactive: { type: 'catalog_message', body: { text: T[L].products }, action: { name: 'catalog_message' } } });\n    return;\n  }\n  send(to, { type: 'interactive', interactive: { type: 'product_list', header: { type: 'text', text: cut(cat.header[L], 60) },\n    body: { text: T[L].products }, action: { catalog_id: CONFIG.catalogId, sections } } });\n}\nfunction showLocation(to, L) {\n  send(to, { type: 'image', image: { link: CONFIG.logoUrl } });\n  send(to, { type: 'interactive', interactive: { type: 'cta_url', body: { text: T[L].location },\n    action: { name: 'cta_url', parameters: { display_text: cut(T[L].mapsBtn, 20), url: CONFIG.mapsUrl } } } });\n}\nfunction askLocation(to, L) {\n  send(to, { type: 'interactive', interactive: { type: 'location_request_message', body: { text: T[L].askLoc }, action: { name: 'send_location' } } });\n}\nfunction bookingForm(to, L) {\n  send(to, { type: 'interactive', interactive: { type: 'flow', body: { text: T[L].booking }, action: { name: 'flow', parameters: {\n    flow_message_version: '3', flow_token: `booking_${to}_${Date.now()}`, flow_id: CONFIG.bookingFlowId, flow_cta: cut(T[L].bookingCta, 20),\n    flow_action: 'navigate', flow_action_payload: { screen: 'SCREEN_A' } } } } });\n}\nfunction cartSummary(L, cart) {\n  if (!cart || !cart.items.length) return '';\n  const lines = cart.items.map(i => `${i.quantity} × ${i.name} — ${money(i.line_total, i.currency)}`);\n  return `🧾 ${T[L].summary}:\\n${lines.join('\\n')}\\n${T[L].total}: ${money(cart.total, cart.currency)}`;\n}\nfunction finishOrder(to, st, method, extra) {\n  const L = st.lang || 'en';\n  const summary = cartSummary(L, st.cart);\n  sendText(to, (summary ? summary + '\\n\\n' : '') + T[L].final);\n  const cart = st.cart || { items: [], total: 0, currency: CONFIG.currency };\n  out.push({ json: {\n    action: 'order', url: CONFIG.orderWebhookUrl,\n    // Format your brother's order webhook expects (same as his sample payload)\n    body: {\n      customer_name: st.name || '',\n      customer_phone: to,\n      fulfilment: method === 'booking' ? 'dine_in' : method,   // 'delivery' | 'pickup' | 'dine_in'\n      address: method === 'delivery' && extra.location\n        ? [extra.location.name, extra.location.address, extra.location.maps_link].filter(Boolean).join(' | ')\n        : method === 'booking' && extra.booking\n          ? 'Table booking: ' + Object.values(extra.booking).filter(v => v !== '' && v !== null).join(', ')\n          : '',\n      items: cart.items.map(i => ({ name: i.name, quantity: i.quantity, price: i.unit_price })),\n      delivery_fee: 0,\n      total: cart.total,\n      payment_status: 'unpaid',\n      payment_reference: '',\n      webhook_reference: `WA-${Date.now()}-${to.slice(-4)}`,\n    },\n    apology: { url: sendUrl, body: msg(to, { type: 'text', text: { body: T[L].failed } }) },\n  } });\n  st.cart = null; st.step = null;\n}\n\nfunction handle(m, profileName) {\n  // Ignore duplicates (Meta sometimes delivers the same message twice)\n  if (S.seen.includes(m.id)) return;\n  S.seen.push(m.id); if (S.seen.length > 300) S.seen.splice(0, S.seen.length - 300);\n\n  const to = m.from;\n  const st = S.users[to] = S.users[to] || {};\n  const now = Date.now();\n  const idleHours = st.lastSeen ? (now - st.lastSeen) / 3600000 : Infinity;\n  st.lastSeen = now;\n  if (profileName) st.name = profileName;\n  const L = st.lang || 'en';\n\n  const text = m.type === 'text' ? String(m.text.body || '').trim().toLowerCase() : '';\n  let reply = null, flowReply = null;\n  if (m.type === 'interactive') {\n    const i = m.interactive || {};\n    if (i.type === 'button_reply') reply = i.button_reply.id;\n    else if (i.type === 'list_reply') reply = i.list_reply.id;\n    else if (i.type === 'nfm_reply') { try { flowReply = JSON.parse(i.nfm_reply.response_json || '{}'); } catch (e) { flowReply = {}; } }\n  }\n  if (m.type === 'button') reply = m.button.payload;\n\n  // Support handoff: stay quiet until it expires or the customer types a restart word\n  if (st.pausedUntil && now < st.pausedUntil) {\n    if (!RESTART_WORDS.includes(text)) return;\n    st.pausedUntil = null;\n  }\n\n  // --- Language choice (buttons, or typing \"english\" / \"somali\") ---\n  if (reply === 'lang_en' || reply === 'lang_so' || text === 'english' || text === 'somali') {\n    st.lang = (reply === 'lang_so' || text === 'somali') ? 'so' : 'en';\n    return mainMenu(to, st.lang);\n  }\n\n  // --- Cart sent from the catalog ---\n  if (m.type === 'order') {\n    const items = ((m.order && m.order.product_items) || []).map(p => {\n      const quantity = Number(p.quantity) || 1, unit_price = Number(p.item_price) || 0;\n      return { retailer_id: p.product_retailer_id, name: NAMES[p.product_retailer_id] || p.product_retailer_id,\n        quantity, unit_price, currency: p.currency || CONFIG.currency, line_total: Math.round(quantity * unit_price * 100) / 100 };\n    });\n    const total = Math.round(items.reduce((a, i) => a + i.line_total, 0) * 100) / 100;\n    st.cart = { items, total, currency: (items[0] && items[0].currency) || CONFIG.currency, note: (m.order && m.order.text) || '' };\n    st.step = 'await_method';\n    return sendButtons(to, T[L].gotOrder, T[L].orderBtns);\n  }\n\n  // --- Location shared for delivery ---\n  if (m.type === 'location') {\n    if (st.step === 'await_location' && st.cart) {\n      const loc = m.location || {};\n      return finishOrder(to, st, 'delivery', { location: { latitude: loc.latitude, longitude: loc.longitude, name: loc.name || '', address: loc.address || '',\n        maps_link: `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` } });\n    }\n    return mainMenuShort(to, L);\n  }\n\n  // --- Booking form submitted ---\n  if (flowReply) {\n    delete flowReply.flow_token;\n    return finishOrder(to, st, 'booking', { booking: flowReply });\n  }\n\n  // --- Buttons and list rows ---\n  if (reply) {\n    if (reply === 'm_menu') return categoryList(to, L);\n    if (reply === 'm_location') return showLocation(to, L);\n    if (reply === 'm_support') { st.pausedUntil = now + CONFIG.handoffHours * 3600000; return sendText(to, T[L].handoff); }\n    const cat = CATEGORIES.find(c => c.id === reply);\n    if (cat) return productList(to, L, cat);\n    if (reply.startsWith('o_')) {\n      if (!st.cart) { sendText(to, T[L].noCart); return mainMenuShort(to, L); }\n      if (reply === 'o_delivery') { st.step = 'await_location'; return askLocation(to, L); }\n      if (reply === 'o_pickup') { sendText(to, T[L].pickup); return finishOrder(to, st, 'pickup', {}); }\n      if (reply === 'o_booking') { st.step = 'await_booking'; return bookingForm(to, L); }\n    }\n  }\n\n  // --- Anything else ---\n  if (!st.lang || RESTART_WORDS.includes(text) || idleHours > CONFIG.restartAfterHours) {\n    if (RESTART_WORDS.includes(text) && st.lang && idleHours <= CONFIG.restartAfterHours) return mainMenuShort(to, L);\n    st.step = null;\n    return welcome(to);\n  }\n  if (st.step === 'await_location') return askLocation(to, L);\n  if (st.step === 'await_method' && st.cart) return sendButtons(to, T[L].gotOrder, T[L].orderBtns);\n  return mainMenuShort(to, L);\n}\n\nfor (const item of $input.all()) {\n  const payload = item.json.body || item.json;\n  for (const entry of (payload.entry || [])) {\n    for (const change of (entry.changes || [])) {\n      const v = change.value || {};\n      if (!v.messages) continue; // delivery/read receipts: nothing to do\n      if (!CONFIG.phoneNumberId.startsWith('PUT_') && v.metadata && v.metadata.phone_number_id !== CONFIG.phoneNumberId) continue;\n      const names = {};\n      for (const c of (v.contacts || [])) names[c.wa_id] = c.profile && c.profile.name;\n      for (const m of v.messages) handle(m, names[m.from]);\n    }\n  }\n}\nreturn out;"
+      },
+      "id": "538246ce-075d-49ca-863f-c8714c36a354",
+      "name": "Bot brain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2992,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "54158b4d-4ec0-4dd1-be93-5fa3e7901c16",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "send",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "send"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7e2b884f-12d8-4a14-a496-1f5cda53f6ca",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "order",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "order"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b6c544c9-ff83-415a-b88c-babcc26cb05e",
+      "name": "Route action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        3216,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "97d8c31e-972c-4d7e-bec7-b1e5d70eff19",
+      "name": "Send to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3504,
+        1248
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "xRypBlCwu49TuqDH",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "756c4433-6d70-4b0a-933a-e92867fcc16a",
+      "name": "Send order to POS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3504,
+        1456
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dbb60f2d-b0e6-4199-b1a7-1ee359199a95",
+              "leftValue": "={{ $json.statusCode >= 200 && $json.statusCode < 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "94e5e647-9361-4857-806d-b1cc8435246b",
+      "name": "Order saved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3712,
+        1456
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// The POS didn't accept the order: tell the customer the team will call\nreturn { json: $('Route action').item.json.apology };"
+      },
+      "id": "e15a5302-3e9f-4a82-9f4e-fe9756b6d374",
+      "name": "Build apology",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3936,
+        1536
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "4c973d7e-7bae-4ed7-b7e9-ce950f1b6ce0",
+      "name": "Send apology",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4160,
+        1536
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "xRypBlCwu49TuqDH",
+          "name": "Header Auth account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n//  MIRROR BOT REPLIES INTO CHATWOOT (as private notes)\n//  Staff/cashier see everything the bot sent: menus, buttons, the order\n//  summary with the total, booking forms. Private notes are NOT sent to\n//  the customer, so nothing is sent twice.\n// =====================================================================\nconst CW = {\n  baseUrl: 'http://127.0.0.1:3000',   // Chatwoot (same Codespace / server)\n  accountId: 2,                       // from the Chatwoot address: /app/accounts/2/...\n  apiToken: 'UuBoAUGoXeJRtgF7mhTSCZ1G', // Chatwoot > Profile settings > Access token\n};\n\nconst sleep = ms => new Promise(r => setTimeout(r, ms));\nconst api = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${CW.baseUrl}/api/v1/accounts/${CW.accountId}${path}`,\n  headers: { api_access_token: CW.apiToken, 'Content-Type': 'application/json' },\n  body, json: true,\n});\n\n// Turn a WhatsApp message into readable text for staff\nfunction describe(b) {\n  const i = b.interactive;\n  if (b.type === 'text') return b.text.body;\n  if (b.type === 'image') return `[Image]${b.image.caption ? ' ' + b.image.caption : ''}`;\n  if (b.type === 'video') return `[Video]${b.video.caption ? ' ' + b.video.caption : ''}`;\n  if (!i) return `[${b.type} message]`;\n  const body = (i.body && i.body.text) || '';\n  if (i.type === 'button') return `${body}\\n[Buttons: ${i.action.buttons.map(x => x.reply.title).join(' | ')}]`;\n  if (i.type === 'list') return `${body}\\n[List: ${i.action.sections.flatMap(s => s.rows.map(r => r.title)).join(' | ')}]`;\n  if (i.type === 'product_list') {\n    const n = i.action.sections.reduce((a, s) => a + s.product_items.length, 0);\n    return `${(i.header && i.header.text) || 'Menu'}: ${body}\\n[Catalog list: ${i.action.sections.map(s => s.title).join(', ')} (${n} items)]`;\n  }\n  if (i.type === 'catalog_message') return `${body}\\n[Full catalog sent]`;\n  if (i.type === 'cta_url') return `${body}\\n[Link: ${i.action.parameters.display_text} → ${i.action.parameters.url}]`;\n  if (i.type === 'location_request_message') return `${body}\\n[Asked customer to share location]`;\n  if (i.type === 'flow') return `${body}\\n[Table booking form sent]`;\n  return `${body}\\n[${i.type}]`;\n}\n\n// Find the customer's latest Chatwoot conversation (retry: on a first\n// message Chatwoot may still be creating it)\nasync function findConversation(phone) {\n  for (let attempt = 0; attempt < 4; attempt++) {\n    try {\n      const s = await api('GET', `/contacts/search?q=${encodeURIComponent('+' + phone)}`);\n      const contact = (s.payload || [])[0];\n      if (contact) {\n        const c = await api('GET', `/contacts/${contact.id}/conversations`);\n        const convs = (c.payload || []).sort((a, b) => (b.last_activity_at || 0) - (a.last_activity_at || 0));\n        if (convs[0]) return convs[0].id;\n      }\n    } catch (e) { /* try again */ }\n    await sleep(1500);\n  }\n  return null;\n}\n\nif (CW.apiToken.startsWith('PUT_')) return [];   // not set up yet: skip quietly\nconst cache = {};\nfor (const item of $input.all()) {\n  const b = item.json.body;\n  if (!b || !b.to) continue;\n  try {\n    const conv = cache[b.to] || (cache[b.to] = await findConversation(b.to));\n    if (!conv) continue;\n    await api('POST', `/conversations/${conv}/messages`, { content: '🤖 Bot: ' + describe(b), message_type: 'outgoing', private: true });\n  } catch (e) { /* never break the bot because of Chatwoot */ }\n}\nreturn [];\n"
+      },
+      "id": "c0ac6112-121b-497d-b239-bab6b4b29b05",
+      "name": "Mirror to Chatwoot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2944,
+        992
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Meta verify (GET)": {
+      "main": [
+        [
+          {
+            "node": "Token OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token OK?": {
+      "main": [
+        [
+          {
+            "node": "Return challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta messages (POST)": {
+      "main": [
+        [
+          {
+            "node": "Forward to Chatwoot",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bot brain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bot brain": {
+      "main": [
+        [
+          {
+            "node": "Route action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route action": {
+      "main": [
+        [
+          {
+            "node": "Send to WhatsApp",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Mirror to Chatwoot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send order to POS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send order to POS": {
+      "main": [
+        [
+          {
+            "node": "Order saved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order saved?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build apology",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build apology": {
+      "main": [
+        [
+          {
+            "node": "Send apology",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d95fb372-75fb-48ed-9fa4-1ea30a4ab1d9",
+  "meta": {
+    "instanceId": "e761d41125b11d0ea4ed3d77a9ba3e76829eaa29e0f98d1b5c217b80afed615c"
+  },
+  "nodeGroups": [],
+  "id": "rxRTvhHU5Sx490Tc",
+  "tags": []
+}
