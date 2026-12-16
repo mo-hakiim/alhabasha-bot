@@ -1,0 +1,472 @@
+{
+  "name": "Al Habasha WhatsApp Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Al Habasha WhatsApp bot (from WhatChimp)\n\n**Setup**\n1. Open **Bot brain** and fill in CONFIG at the top: phone number ID, catalog ID, order webhook secret. Fill the empty COLLECTIONS lists (Breakfast, Lunch & Dinner, Fast Food, Tea) with catalog Content IDs.\n2. Create a **Header Auth** credential: name `Authorization`, value `Bearer YOUR_PERMANENT_TOKEN`. Select it in **Send to WhatsApp**.\n3. In **Forward to Chatwoot**, set your Chatwoot address and WhatsApp number (e.g. `http://rails:3000/webhooks/whatsapp/+2526...`).\n4. Activate the workflow. In Meta App > WhatsApp > Configuration, set the callback URL to this workflow's **production** URL `/webhook/whatsapp` and verify token `alhabasha_verify_2026`. Subscribe to `messages`.\n\nCustomer state is stored in workflow static data, which only saves when the workflow runs **activated** (not in manual test runs).",
+        "height": 520,
+        "width": 420,
+        "color": 5
+      },
+      "id": "480eafcc-219e-4a90-846a-f26c6bc4f8be",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7cebedb8-3fea-44c2-8f23-798c35564605",
+      "name": "Meta verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1621f5de-4380-4faa-aefb-eac4fa827b03"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "63fd6b7c-a59f-4888-99fd-3217234839f7",
+              "leftValue": "={{ $json.query['hub.mode'] === 'subscribe' && $json.query['hub.verify_token'] === 'alhabasha_verify_2026' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "faa2486c-5cfa-4397-ad6f-9f1ee36254d2",
+      "name": "Token OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "42083208-fe01-4ba8-8c68-912d21ac7e11",
+      "name": "Return challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "825fc386-120f-463c-917d-7cb6265feeae",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        460,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "options": {}
+      },
+      "id": "ffc5b2b4-f405-4108-a778-426006ddabcf",
+      "name": "Meta messages (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        320
+      ],
+      "webhookId": "c5f56453-b175-414c-b453-05bebc023786"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://rails:3000/webhooks/whatsapp/+252XXXXXXXXX",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "f41513fc-b813-475c-b1b3-5624631febbf",
+      "name": "Forward to Chatwoot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n//  AL HABASHA WHATSAPP BOT  (rebuilt from the WhatChimp bots)\n//  Language picker -> Somali / English bot -> menu, location, support\n//  -> category list -> catalog products -> cart -> delivery / pickup /\n//  table booking -> order sent to the POS webhook.\n// =====================================================================\n\n// ------------------------- CONFIG: edit these -------------------------\nconst CONFIG = {\n  graphVersion: 'v23.0',\n  phoneNumberId: 'PUT_YOUR_PHONE_NUMBER_ID',   // WhatsApp Manager > API Setup\n  catalogId: 'PUT_YOUR_CATALOG_ID',             // Commerce Manager > catalog settings\n  bookingFlowId: '4993992400857144',            // \"Table Booking Form\" WhatsApp Flow (must be published on the same Business account)\n  orderWebhookUrl: 'https://tcpfqdfevegoihqqvjbi.supabase.co/functions/v1/whatsapp-order-webhook?secret=PUT_YOUR_SECRET',\n  currency: 'USD',\n  // These two still live on WhatChimp. Download them and host them yourself before Dec 27.\n  welcomeVideoUrl: 'https://dashboard.whatchimp.com/api/media/flow/33710868fdcf7b8caa38cdc42d8a0d98-1203444.mp4',\n  logoUrl: 'https://dashboard.whatchimp.com/api/media/flow/03cadff6083abe7e1e2caf57c96762af-736753.jpg',\n  mapsUrl: 'https://maps.app.goo.gl/buunZporVpBL6zHi7',\n  restartAfterHours: 12,   // after this long with no messages, the next message starts from the welcome again\n  handoffHours: 24,        // bot stays quiet this long after \"support\"\n};\n\n// ------------- MENU: catalog Content IDs (retailer IDs) -------------\n// WhatChimp \"collections\" don't exist in Meta, so list the item IDs here.\n// Find them in Commerce Manager > Catalog > Items (Content ID), or in the POS feed.\n// A category with no IDs falls back to opening the full catalog, so nothing breaks.\nconst COLLECTIONS = {\n  breakfast: [],    // TODO: Breakfast items\n  lunchDinner: [],  // TODO: Lunch and Dinner items\n  fastFood: [],     // TODO: Fast Food items\n  tea: [],          // TODO: Tea items\n  coffee: [\n    'ff9b6b56-afa8-474f-9ddc-946cedbab349', // Black Coffee\n    'c2afaa46-1109-40f6-a52c-2e8036909e0d', // Tea with Coffee\n    'bd700dd1-0d8a-4eda-8c00-75932849b18c', // Ethiopian Coffee\n    '21020775-84c6-40d1-a4c4-60f1400fe58c', // Cappuccino\n    'db690838-cfa7-4edd-be1f-2f36c87242bf', // Americano\n  ],\n  drinks: [\n    'a02798a1-e142-4b66-b880-67e1fe33474d', // Alhabasha Juice\n    'aac1015c-436e-46d8-aa0f-7835abd0e837', // Avocado Shake\n    '0cca109f-ddce-41ec-ad3c-70dab0a63b4a', // Avocado Smoothie\n    '82aedc87-16e6-4d27-8c42-cafec39a3c61', // Banana Shake\n    'f4ecd956-d724-4d1d-b520-10d8555aac6d', // Coca Cola\n    '256a4f54-3057-44a2-9867-3135020596e5', // Fanta\n    'dad6a185-eb35-42b8-b579-c82f19c18279', // Sparkling Water\n    '265278cd-6e85-4431-9d7c-f524e95de989', // Sprite\n    '0d263a29-2357-457f-82bc-8113dcf3fb2c', // Pineapple Mojito\n    '96773e47-0e9c-4e5a-bd6c-b43c7081a262', // Water\n    '052caff1-d51d-4f78-85a7-de1ca47520f6', // Strawberry Smoothie\n  ],\n};\nconst SODAS = ['f4ecd956-d724-4d1d-b520-10d8555aac6d', '256a4f54-3057-44a2-9867-3135020596e5', '265278cd-6e85-4431-9d7c-f524e95de989'];\nconst PIZZAS = [\n  ['Chicken Pizza', '3485014a-a2bf-4a55-9836-f6febf9273d9'],\n  ['Hawaiian Pizza', 'bbe89e08-9c71-4038-a94b-27d768708156'],\n  ['Margarita Pizza', '146f6336-0320-4b58-9c20-f5cc706f90f1'],\n  ['Meat Pizza', '8a77a19b-cdc9-4f86-95aa-f93d4b88bf71'],\n  ['Mixed Pizza', 'c3902e7d-6630-4a93-a56f-0cd84db243c9'],\n  ['Mushroom Pizza', 'ccd23b02-24d1-4c5b-9b4e-b25465155f51'],\n  ['Special Pizza', '9368a2b8-42e1-4c2b-aacc-0c5d6dc0a724'],\n  ['Tuna Pizza', 'cbf79e69-d99e-44a4-8ee8-d9c5b989cb0a'],\n  ['Vegetable Pizza', '842dfa8f-333d-4cc9-91c8-764832805b0b'],\n];\n\n// Category list (the order here is the order customers see)\nconst CATEGORIES = [\n  { id: 'cat_breakfast', en: 'Breakfast', so: 'Quraac', header: { en: 'BREAKFAST', so: 'QURAAC' },\n    sections: [{ title: 'Breakfast', ids: COLLECTIONS.breakfast }, { title: 'Coffee', ids: COLLECTIONS.coffee.slice(0, 4) }, { title: 'Tea', ids: COLLECTIONS.tea }] },\n  { id: 'cat_lunch', en: 'Lunch & Dinner', so: 'Qado & Casho', header: { en: 'LUNCH AND DINNER', so: 'QADO IYO CASHO' },\n    sections: [{ title: 'Lunch & Dinner', ids: COLLECTIONS.lunchDinner }] },\n  { id: 'cat_fastfood', en: 'Fast Food', so: 'Fast Food', header: { en: 'FAST FOOD', so: 'FAST FOOD' },\n    sections: [{ title: 'Fast Food', ids: COLLECTIONS.fastFood }, { title: 'Drinks', ids: COLLECTIONS.drinks }] },\n  { id: 'cat_pizza', en: 'Pizza', so: 'Pizza', header: { en: 'PIZZA', so: 'PIZZA' },\n    sections: [...PIZZAS.map(([t, id]) => ({ title: t, ids: ['large', 'medium', 'small'].map(s => `${id}-${s}`) })), { title: 'Drinks', ids: SODAS }] },\n  { id: 'cat_drinks', en: 'Drinks', so: 'Sharaabo', header: { en: 'DRINKS', so: 'SHARAABO' },\n    sections: [{ title: 'Drinks', ids: COLLECTIONS.drinks }] },\n  { id: 'cat_coffee', en: 'Coffee', so: 'Coffee', header: { en: 'COFFEE', so: 'COFFEE' },\n    sections: [{ title: 'Coffee', ids: COLLECTIONS.coffee }] },\n  { id: 'cat_tea', en: 'Tea', so: 'Shaah', header: { en: 'TEA', so: 'SHAAH' },\n    sections: [{ title: 'Tea', ids: COLLECTIONS.tea }] },\n];\n\n// Names for order summaries (Meta's cart message only sends IDs and prices)\nconst NAMES = {\n  'ff9b6b56-afa8-474f-9ddc-946cedbab349': 'Black Coffee', 'c2afaa46-1109-40f6-a52c-2e8036909e0d': 'Tea with Coffee',\n  'bd700dd1-0d8a-4eda-8c00-75932849b18c': 'Ethiopian Coffee', '21020775-84c6-40d1-a4c4-60f1400fe58c': 'Cappuccino',\n  'db690838-cfa7-4edd-be1f-2f36c87242bf': 'Americano', 'a02798a1-e142-4b66-b880-67e1fe33474d': 'Alhabasha Juice',\n  'aac1015c-436e-46d8-aa0f-7835abd0e837': 'Avocado Shake', '0cca109f-ddce-41ec-ad3c-70dab0a63b4a': 'Avocado Smoothie',\n  '82aedc87-16e6-4d27-8c42-cafec39a3c61': 'Banana Shake', 'f4ecd956-d724-4d1d-b520-10d8555aac6d': 'Coca Cola',\n  '256a4f54-3057-44a2-9867-3135020596e5': 'Fanta', 'dad6a185-eb35-42b8-b579-c82f19c18279': 'Sparkling Water',\n  '265278cd-6e85-4431-9d7c-f524e95de989': 'Sprite', '0d263a29-2357-457f-82bc-8113dcf3fb2c': 'Pineapple Mojito',\n  '96773e47-0e9c-4e5a-bd6c-b43c7081a262': 'Water', '052caff1-d51d-4f78-85a7-de1ca47520f6': 'Strawberry Smoothie',\n};\nfor (const [t, id] of PIZZAS) for (const s of ['Large', 'Medium', 'Small']) NAMES[`${id}-${s.toLowerCase()}`] = `${t} - ${s}`;\n\n// ------------------------------ TEXTS ------------------------------\nconst T = {\n  en: {\n    image: 'Welcome to Al Habasha! 🍽️',\n    main: 'Fresh food in Hargeisa, delivery or pickup. How can we help?',\n    mainBtns: [['m_menu', 'Menu'], ['m_location', 'Location'], ['m_support', 'Support']],\n    chooseCat: 'Choose a category', listBtn: 'View options',\n    products: 'Have a look at what we have. Add what you like to your cart and send it to us.',\n    gotOrder: 'Thank you, we got your order! 🍽️ How would you like it?',\n    orderBtns: [['o_delivery', 'Delivery'], ['o_pickup', 'Pickup'], ['o_booking', 'Book a table']],\n    askLoc: 'Where should we deliver? Tap below to send your location.',\n    pickup: \"Great, your order will be ready for pickup. 🍽️ We'll message you when it's ready. Al Habasha Restaurant, Hargeisa.\",\n    booking: 'Tap below to fill in the table booking form.', bookingCta: 'Fill in the form',\n    final: 'Thank you for choosing Al Habasha! 🍽️ Our team will message you shortly with your total and payment details.',\n    failed: \"Sorry, we had a small problem sending your order through. Don't worry, our team will call you shortly to confirm it.\",\n    location: 'Check out our location:', mapsBtn: 'Google Maps',\n    handoff: 'Our team will reply to you here shortly. 🙌',\n    summary: 'Your order', total: 'Total', noCart: 'Your cart is empty. Tap Menu to start an order.',\n  },\n  so: {\n    image: 'Ku soo dhawoow Al Habasha! 🍽️',\n    main: 'Cunto ethiopian ugu kaalay Al Habasha macmiil sideen kuugu adeegna',\n    mainBtns: [['m_menu', 'Menu'], ['m_location', 'Location'], ['m_support', 'Support (cawimaad)']],\n    chooseCat: 'Dooro qaybta', listBtn: 'Taabo',\n    products: 'Soo dhawoow oo eeg waxa aan hayno macmiil',\n    gotOrder: 'Mahadsanid macmiil, dalabkaaga waan qaadnay! 🍽️ Sidee baad u jeceshahay inaad u hesho?',\n    orderBtns: [['o_delivery', 'Delivery'], ['o_pickup', 'Pickup (dalba u imo)'], ['o_booking', 'Booking']],\n    askLoc: 'Xaggee baan cuntada kuugu keena macmiil? Hoos ka taabo si aad goobta aad joogtid noogu soo dirto. 📍✨',\n    pickup: 'Mahadsanid macmiil! Marka uu dalabkaagu diyaar noqdo waan ku soo ogeysiin doonnaa. 🙌✨',\n    booking: 'Taabo hoos si aad u buuxiso foomka ballansashada miiska 😋🎉', bookingCta: 'Fill in the form',\n    final: 'Waad ku mahadsan tahay macmiil doorashada Al Habasha! 🍽️ Shaqaalahayaga ayaa hadda kuu soo diri doona xisaabta iyo qaabka lacag bixinta.',\n    failed: 'Waan ka xumahay, dhibaato yar ayaa ka dhacday gudbinta dalabkaaga. Ha welwelin, kooxdayadu waxay kuu soo wici doonaan dhowaan si ay u xaqiijiyaan.',\n    location: 'Goobta Al Habasha kutaalo', mapsBtn: 'Google Maps',\n    handoff: 'Shaqaalahayaga ayaa dhowaan halkan kugu soo jawaabi doona. 🙌',\n    summary: 'Dalabkaaga', total: 'Wadarta', noCart: 'Dalab ma jiro. Taabo Menu si aad u dalbato.',\n  },\n};\nconst WELCOME_CAPTION = 'Welcome to Al Habasha! 🍽️\\nSoo dhawoow Al Habasha!';\nconst RESTART_WORDS = ['start', 'hi', 'hello', 'hey', 'salam', 'salaam', 'asc', 'menu', 'bilow'];\n\n// =========================== BOT LOGIC ===========================\nconst S = $getWorkflowStaticData('global');\nS.users = S.users || {};\nS.seen = S.seen || [];\nconst out = [];\nconst sendUrl = `https://graph.facebook.com/${CONFIG.graphVersion}/${CONFIG.phoneNumberId}/messages`;\nconst cut = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };\nconst money = (n, cur) => (cur === 'USD' ? '$' : cur + ' ') + Number(n).toFixed(2);\nconst msg = (to, m) => ({ messaging_product: 'whatsapp', recipient_type: 'individual', to, ...m });\nconst send = (to, m) => out.push({ json: { action: 'send', url: sendUrl, body: msg(to, m) } });\n\nconst sendText = (to, body) => send(to, { type: 'text', text: { body: cut(body, 4096), preview_url: false } });\nconst sendButtons = (to, body, btns) => send(to, { type: 'interactive', interactive: { type: 'button', body: { text: cut(body, 1024) },\n  action: { buttons: btns.slice(0, 3).map(([id, title]) => ({ type: 'reply', reply: { id, title: cut(title, 20) } })) } } });\n\nfunction welcome(to) {\n  send(to, { type: 'video', video: { link: CONFIG.welcomeVideoUrl, caption: WELCOME_CAPTION } });\n  sendButtons(to, 'Choose your language / Dooro luuqadda', [['lang_en', 'English'], ['lang_so', 'Somali']]);\n}\nfunction mainMenu(to, L) {\n  send(to, { type: 'image', image: { link: CONFIG.logoUrl, caption: T[L].image } });\n  sendButtons(to, T[L].main, T[L].mainBtns);\n}\nfunction mainMenuShort(to, L) { sendButtons(to, T[L].main, T[L].mainBtns); }\nfunction categoryList(to, L) {\n  send(to, { type: 'interactive', interactive: { type: 'list', body: { text: T[L].chooseCat },\n    action: { button: cut(T[L].listBtn, 20), sections: [{ title: 'Menu', rows: CATEGORIES.slice(0, 10).map(c => ({ id: c.id, title: cut(c[L], 24) })) }] } } });\n}\nfunction productList(to, L, cat) {\n  // Meta limits: max 10 sections, 30 products in total, section titles max 24 chars\n  const used = new Set(); let count = 0; const sections = [];\n  for (const sec of cat.sections) {\n    if (sections.length >= 10) break;\n    const items = [];\n    for (const id of sec.ids) { if (count >= 30) break; if (used.has(id)) continue; used.add(id); items.push({ product_retailer_id: id }); count++; }\n    if (items.length) sections.push({ title: cut(sec.title, 24), product_items: items });\n  }\n  if (!sections.length) {\n    // No item IDs filled in for this category yet: open the whole catalog instead\n    send(to, { type: 'interactive', interactive: { type: 'catalog_message', body: { text: T[L].products }, action: { name: 'catalog_message' } } });\n    return;\n  }\n  send(to, { type: 'interactive', interactive: { type: 'product_list', header: { type: 'text', text: cut(cat.header[L], 60) },\n    body: { text: T[L].products }, action: { catalog_id: CONFIG.catalogId, sections } } });\n}\nfunction showLocation(to, L) {\n  send(to, { type: 'image', image: { link: CONFIG.logoUrl } });\n  send(to, { type: 'interactive', interactive: { type: 'cta_url', body: { text: T[L].location },\n    action: { name: 'cta_url', parameters: { display_text: cut(T[L].mapsBtn, 20), url: CONFIG.mapsUrl } } } });\n}\nfunction askLocation(to, L) {\n  send(to, { type: 'interactive', interactive: { type: 'location_request_message', body: { text: T[L].askLoc }, action: { name: 'send_location' } } });\n}\nfunction bookingForm(to, L) {\n  send(to, { type: 'interactive', interactive: { type: 'flow', body: { text: T[L].booking }, action: { name: 'flow', parameters: {\n    flow_message_version: '3', flow_token: `booking_${to}_${Date.now()}`, flow_id: CONFIG.bookingFlowId, flow_cta: cut(T[L].bookingCta, 20),\n    flow_action: 'navigate', flow_action_payload: { screen: 'SCREEN_A' } } } } });\n}\nfunction cartSummary(L, cart) {\n  if (!cart || !cart.items.length) return '';\n  const lines = cart.items.map(i => `${i.quantity} × ${i.name} — ${money(i.line_total, i.currency)}`);\n  return `🧾 ${T[L].summary}:\\n${lines.join('\\n')}\\n${T[L].total}: ${money(cart.total, cart.currency)}`;\n}\nfunction finishOrder(to, st, method, extra) {\n  const L = st.lang || 'en';\n  const summary = cartSummary(L, st.cart);\n  sendText(to, (summary ? summary + '\\n\\n' : '') + T[L].final);\n  const cart = st.cart || { items: [], total: 0, currency: CONFIG.currency };\n  out.push({ json: {\n    action: 'order', url: CONFIG.orderWebhookUrl,\n    body: {\n      source: 'n8n-whatsapp-bot', restaurant: 'Al Habasha',\n      name: st.name || '', phone: to, language: L, method,\n      items: cart.items, total: cart.total, currency: cart.currency,\n      location: extra.location || null, booking: extra.booking || null,\n      created_at: new Date().toISOString(),\n    },\n    apology: { url: sendUrl, body: msg(to, { type: 'text', text: { body: T[L].failed } }) },\n  } });\n  st.cart = null; st.step = null;\n}\n\nfunction handle(m, profileName) {\n  // Ignore duplicates (Meta sometimes delivers the same message twice)\n  if (S.seen.includes(m.id)) return;\n  S.seen.push(m.id); if (S.seen.length > 300) S.seen.splice(0, S.seen.length - 300);\n\n  const to = m.from;\n  const st = S.users[to] = S.users[to] || {};\n  const now = Date.now();\n  const idleHours = st.lastSeen ? (now - st.lastSeen) / 3600000 : Infinity;\n  st.lastSeen = now;\n  if (profileName) st.name = profileName;\n  const L = st.lang || 'en';\n\n  const text = m.type === 'text' ? String(m.text.body || '').trim().toLowerCase() : '';\n  let reply = null, flowReply = null;\n  if (m.type === 'interactive') {\n    const i = m.interactive || {};\n    if (i.type === 'button_reply') reply = i.button_reply.id;\n    else if (i.type === 'list_reply') reply = i.list_reply.id;\n    else if (i.type === 'nfm_reply') { try { flowReply = JSON.parse(i.nfm_reply.response_json || '{}'); } catch (e) { flowReply = {}; } }\n  }\n  if (m.type === 'button') reply = m.button.payload;\n\n  // Support handoff: stay quiet until it expires or the customer types a restart word\n  if (st.pausedUntil && now < st.pausedUntil) {\n    if (!RESTART_WORDS.includes(text)) return;\n    st.pausedUntil = null;\n  }\n\n  // --- Language choice (buttons, or typing \"english\" / \"somali\") ---\n  if (reply === 'lang_en' || reply === 'lang_so' || text === 'english' || text === 'somali') {\n    st.lang = (reply === 'lang_so' || text === 'somali') ? 'so' : 'en';\n    return mainMenu(to, st.lang);\n  }\n\n  // --- Cart sent from the catalog ---\n  if (m.type === 'order') {\n    const items = ((m.order && m.order.product_items) || []).map(p => {\n      const quantity = Number(p.quantity) || 1, unit_price = Number(p.item_price) || 0;\n      return { retailer_id: p.product_retailer_id, name: NAMES[p.product_retailer_id] || p.product_retailer_id,\n        quantity, unit_price, currency: p.currency || CONFIG.currency, line_total: Math.round(quantity * unit_price * 100) / 100 };\n    });\n    const total = Math.round(items.reduce((a, i) => a + i.line_total, 0) * 100) / 100;\n    st.cart = { items, total, currency: (items[0] && items[0].currency) || CONFIG.currency, note: (m.order && m.order.text) || '' };\n    st.step = 'await_method';\n    return sendButtons(to, T[L].gotOrder, T[L].orderBtns);\n  }\n\n  // --- Location shared for delivery ---\n  if (m.type === 'location') {\n    if (st.step === 'await_location' && st.cart) {\n      const loc = m.location || {};\n      return finishOrder(to, st, 'delivery', { location: { latitude: loc.latitude, longitude: loc.longitude, name: loc.name || '', address: loc.address || '',\n        maps_link: `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` } });\n    }\n    return mainMenuShort(to, L);\n  }\n\n  // --- Booking form submitted ---\n  if (flowReply) {\n    delete flowReply.flow_token;\n    return finishOrder(to, st, 'booking', { booking: flowReply });\n  }\n\n  // --- Buttons and list rows ---\n  if (reply) {\n    if (reply === 'm_menu') return categoryList(to, L);\n    if (reply === 'm_location') return showLocation(to, L);\n    if (reply === 'm_support') { st.pausedUntil = now + CONFIG.handoffHours * 3600000; return sendText(to, T[L].handoff); }\n    const cat = CATEGORIES.find(c => c.id === reply);\n    if (cat) return productList(to, L, cat);\n    if (reply.startsWith('o_')) {\n      if (!st.cart) { sendText(to, T[L].noCart); return mainMenuShort(to, L); }\n      if (reply === 'o_delivery') { st.step = 'await_location'; return askLocation(to, L); }\n      if (reply === 'o_pickup') { sendText(to, T[L].pickup); return finishOrder(to, st, 'pickup', {}); }\n      if (reply === 'o_booking') { st.step = 'await_booking'; return bookingForm(to, L); }\n    }\n  }\n\n  // --- Anything else ---\n  if (!st.lang || RESTART_WORDS.includes(text) || idleHours > CONFIG.restartAfterHours) {\n    if (RESTART_WORDS.includes(text) && st.lang && idleHours <= CONFIG.restartAfterHours) return mainMenuShort(to, L);\n    st.step = null;\n    return welcome(to);\n  }\n  if (st.step === 'await_location') return askLocation(to, L);\n  if (st.step === 'await_method' && st.cart) return sendButtons(to, T[L].gotOrder, T[L].orderBtns);\n  return mainMenuShort(to, L);\n}\n\nfor (const item of $input.all()) {\n  const payload = item.json.body || item.json;\n  for (const entry of (payload.entry || [])) {\n    for (const change of (entry.changes || [])) {\n      const v = change.value || {};\n      if (!v.messages) continue; // delivery/read receipts: nothing to do\n      if (!CONFIG.phoneNumberId.startsWith('PUT_') && v.metadata && v.metadata.phone_number_id !== CONFIG.phoneNumberId) continue;\n      const names = {};\n      for (const c of (v.contacts || [])) names[c.wa_id] = c.profile && c.profile.name;\n      for (const m of v.messages) handle(m, names[m.from]);\n    }\n  }\n}\nreturn out;\n"
+      },
+      "id": "7d7b5230-0851-4a30-9fb1-61cb1b5c7315",
+      "name": "Bot brain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "54158b4d-4ec0-4dd1-be93-5fa3e7901c16",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "send",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "send"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7e2b884f-12d8-4a14-a496-1f5cda53f6ca",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "order",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "order"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8b23fb16-542f-48d9-801d-93d44d456714",
+      "name": "Route action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        480,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "f54aa17f-8575-4492-9cb3-3fa5c24a68e7",
+      "name": "Send to WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "b221abc4-4aaf-4e63-a661-a7109f82d78e",
+      "name": "Send order to POS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        520
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dbb60f2d-b0e6-4199-b1a7-1ee359199a95",
+              "leftValue": "={{ $json.statusCode >= 200 && $json.statusCode < 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f7027134-4c2e-4c88-a86b-5d5217f0c805",
+      "name": "Order saved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        980,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// The POS didn't accept the order: tell the customer the team will call\nreturn { json: $('Route action').item.json.apology };"
+      },
+      "id": "647d3309-26cf-4dab-a199-70c7cb0fb1fd",
+      "name": "Build apology",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "887919c6-89ed-44db-a257-0f73f468cde2",
+      "name": "Send apology",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1420,
+        600
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Meta verify (GET)": {
+      "main": [
+        [
+          {
+            "node": "Token OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token OK?": {
+      "main": [
+        [
+          {
+            "node": "Return challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta messages (POST)": {
+      "main": [
+        [
+          {
+            "node": "Forward to Chatwoot",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bot brain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bot brain": {
+      "main": [
+        [
+          {
+            "node": "Route action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route action": {
+      "main": [
+        [
+          {
+            "node": "Send to WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send order to POS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send order to POS": {
+      "main": [
+        [
+          {
+            "node": "Order saved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order saved?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Build apology",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build apology": {
+      "main": [
+        [
+          {
+            "node": "Send apology",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
