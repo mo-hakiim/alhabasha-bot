@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy - Al Habasha Restaurant</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #222; }
+  h1 { font-size: 1.8em; margin-bottom: 0.2em; }
+  h2 { font-size: 1.2em; margin-top: 1.6em; }
+  .muted { color: #666; }
+</style>
+</head>
+<body>
+<h1>Privacy Policy</h1>
+<p class="muted">Al Habasha Restaurant, Hargeisa. Last updated: 18 December 2026.</p>
+
+<p>This policy explains what information Al Habasha Restaurant ("we") collects when you message us on WhatsApp, and how we use it.</p>
+
+<h2>What we collect</h2>
+<ul>
+  <li>Your WhatsApp phone number and profile name.</li>
+  <li>The messages you send us, including the items in your order.</li>
+  <li>Your location, if you choose to share it for delivery.</li>
+  <li>Table booking details you enter in our booking form, such as date, time and number of guests.</li>
+</ul>
+
+<h2>How we use it</h2>
+<ul>
+  <li>To take, prepare and deliver your order, or to hold your table.</li>
+  <li>To reply to your questions and send you updates about your order.</li>
+  <li>To remember your language choice and where you are in our menu.</li>
+</ul>
+<p>We do not sell your information, and we do not use it for advertising.</p>
+
+<h2>Who we share it with</h2>
+<ul>
+  <li><strong>WhatsApp (Meta):</strong> messages are sent through the WhatsApp Business Platform, under WhatsApp's own privacy policy.</li>
+  <li><strong>Our order system:</strong> your order details go to our restaurant's ordering system so our staff can prepare it.</li>
+  <li><strong>Our staff:</strong> our team can read your messages to help you.</li>
+</ul>
+
+<h2>How long we keep it</h2>
+<p>We keep order and conversation records only as long as we need them to serve you and run the restaurant, and then delete them.</p>
+
+<h2>Your choices</h2>
+<p>You can ask us at any time to see or delete the information we hold about you. Send us a message on WhatsApp and we will handle it.</p>
+
+<h2>Contact</h2>
+<p>Al Habasha Restaurant, Hargeisa, Somaliland<br>WhatsApp: +252 63 8922221</p>
+</body>
+</html>
